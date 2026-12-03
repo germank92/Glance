@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NUHS 10-Period Schedule Timer (v3.3)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --active: #22c55e;
+      --special: #f59e0b;
+      --disabled: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Top Controls Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .badge-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .schedule-badge {
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .schedule-badge.special {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--special);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+    .schedule-badge.disabled {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--disabled);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .delay-badge {
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .delay-badge.active-delay {
+      color: var(--special);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .action-btns {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.sound-on {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--active);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    button.sound-off {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--disabled);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    button.mode-toggle {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    button.small {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+    }
+
+    /* Main Display Card */
+    .display-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .date-line {
+      font-size: 1rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    .status-title {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 1.5rem;
+    }
+    .status-title.active-period { color: var(--active); }
+    .status-title.special-period { color: var(--special); }
+    .status-title.inactivity-period { color: var(--muted); }
+
+    /* Top Row: 3 Main Timers (Elapsed | Current Time | Remaining) */
+    .timers-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    /* Bottom Row: 2 Boundary Times (Time Began | Time Will End) */
+    .timers-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+    .timer-box {
+      background: var(--bg);
+      padding: 1.25rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .timer-box.highlight-clock {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(15, 23, 42, 0.9);
+    }
+    .timer-box.boundary-box {
+      padding: 0.9rem 1rem;
+      background: rgba(15, 23, 42, 0.65);
+    }
+    .timer-label {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.45rem;
+      line-height: 1.3;
+    }
+    .timer-value {
+      font-size: 2.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .boundary-box .timer-value {
+      font-size: 1.45rem;
+      color: #cbd5e1;
+    }
+    .progress-container {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 4px;
+      margin-top: 1.5rem;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--active);
+      width: 0%;
+      transition: width 0.5s linear;
+    }
+
+    /* Fullscreen Mode */
+    body.fullscreen-mode {
+      padding: 0;
+      justify-content: center;
+    }
+    body.fullscreen-mode .container {
+      max-width: 100%;
+      width: 100%;
+      height: 100vh;
+      padding: 1.5rem 2.5rem;
+      justify-content: space-between;
+    }
+    body.fullscreen-mode .settings-card,
+    body.fullscreen-mode .schedule-badge,
+    body.fullscreen-mode .delay-badge {
+      display: none;
+    }
+    body.fullscreen-mode .top-bar {
+      justify-content: flex-end;
+    }
+    body.fullscreen-mode .display-card {
+      flex: 1;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      padding: 0.5rem 0;
+    }
+    body.fullscreen-mode .date-line {
+      font-size: 1.35rem;
+    }
+    body.fullscreen-mode .status-title {
+      font-size: clamp(2.4rem, 4.8vw, 4.4rem);
+      margin-bottom: 1.75rem;
+    }
+    body.fullscreen-mode .timers-grid-3 {
+      gap: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+    body.fullscreen-mode .timers-grid-2 {
+      gap: 1.75rem;
+      max-width: 78%;
+      width: 100%;
+      margin: 0 auto;
+    }
+    body.fullscreen-mode .timer-box {
+      padding: 2rem 1.25rem;
+      border-radius: 20px;
+    }
+    body.fullscreen-mode .timer-box.boundary-box {
+      padding: 1.25rem 1rem;
+      border-radius: 16px;
+    }
+    body.fullscreen-mode .timer-label {
+      font-size: 1.05rem;
+      margin-bottom: 0.75rem;
+    }
+    body.fullscreen-mode .timer-value {
+      font-size: clamp(2.8rem, 5.5vw, 5.2rem);
+    }
+    body.fullscreen-mode .boundary-box .timer-value {
+      font-size: clamp(1.7rem, 3vw, 2.75rem);
+    }
+
+    /* Settings Cards */
+    .settings-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .settings-header h2 { font-size: 1.2rem; }
+    .sub-section {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sub-section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .sub-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+      display: block;
+    }
+    .help-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.4rem;
+    }
+
+    /* Bell Settings Grid */
+    .bell-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    .bell-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .bell-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .bell-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .bell-inline {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    input[type="number"], select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    input[type="number"] { width: 85px; }
+    select { width: 100%; }
+    input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--active);
+      cursor: pointer;
+    }
+
+    /* 3-State Day Buttons */
+    .weekday-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.5rem;
+    }
+    .day-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.25rem;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      cursor: pointer;
+    }
+    .day-btn .day-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .day-btn .day-mode {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .day-btn.mode-regular { border-color: var(--border); }
+    .day-btn.mode-regular .day-mode { color: var(--accent); }
+    .day-btn.mode-special {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: var(--special);
+    }
+    .day-btn.mode-special .day-mode { color: var(--special); }
+    .day-btn.mode-disabled {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: var(--disabled);
+      opacity: 0.85;
+    }
+    .day-btn.mode-disabled .day-mode { color: var(--disabled); }
+
+    /* Specific Date Overrides */
+    .date-controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input[type="date"], input[type="text"], input[type="time"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+    }
+    .date-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .date-tag {
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+    }
+    .date-tag.special {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: var(--special);
+    }
+    .date-tag.disabled {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--disabled);
+    }
+    .date-tag span {
+      cursor: pointer;
+      font-weight: bold;
+      padding: 0 0.2rem;
+    }
+
+    /* Schedule Tabs & Rows */
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tab-btn.active-regular {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .tab-btn.active-special {
+      background: var(--special);
+      color: #0f172a;
+      border-color: var(--special);
+    }
+    .period-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 0.75rem;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .period-row:last-child { border-bottom: none; }
+
+    @media (max-width: 740px) {
+      .timers-grid-3 { grid-template-columns: 1fr; }
+      .timers-grid-2 { grid-template-columns: 1fr; }
+      .bell-grid { grid-template-columns: 1fr; }
+      .weekday-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 500px) {
+      .period-row { grid-template-columns: 1fr; gap: 0.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Top Status & Action Bar -->
+    <div class="top-bar">
+      <div class="badge-group">
+        <div class="schedule-badge" id="active-schedule-badge">Regular Schedule</div>
+        <div class="delay-badge" id="delay-status-badge">Bell Delay: 0s</div>
+      </div>
+      <div class="action-btns">
+        <button class="mode-toggle" id="display-mode-btn" onclick="toggleDisplayMode()">Display: Delayed Bell</button>
+        <button class="sound-off" id="sound-toggle-btn" onclick="toggleSound()">Sound: OFF</button>
+        <button class="secondary" id="fullscreen-btn" onclick="toggleFullscreen()">Fullscreen</button>
+      </div>
+    </div>
+
+    <!-- Live Timer Display -->
+    <div class="display-card">
+      <div class="date-line" id="current-date">Loading date...</div>
+      <div class="status-title" id="status-title">Loading...</div>
+      
+      <!-- Top Row: Elapsed (Left) | Current Time (Middle) | Remaining (Right) -->
+      <div class="timers-grid-3">
+        <div class="timer-box">
+          <div class="timer-label" id="left-label">Time Elapsed Since Period Began</div>
+          <div class="timer-value" id="left-value">--:--</div>
+        </div>
+        <div class="timer-box highlight-clock">
+          <div class="timer-label" id="middle-label">Current Time</div>
+          <div class="timer-value" id="middle-value">--:--:--</div>
+        </div>
+        <div class="timer-box">
+          <div class="timer-label" id="right-label">Time Until Period Ends</div>
+          <div class="timer-value" id="right-value">--:--</div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Time Began (Left) | Time Will End (Right) -->
+      <div class="timers-grid-2">
+        <div class="timer-box boundary-box">
+          <div class="timer-label" id="began-label">Time Period Began</div>
+          <div class="timer-value" id="began-value">--:--</div>
+        </div>
+        <div class="timer-box boundary-box">
+          <div class="timer-label" id="end-label">Time Period Will End</div>
+          <div class="timer-value" id="end-value">--:--</div>
+        </div>
+      </div>
+
+      <div class="progress-container" id="progress-container">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- Settings Panel (Hidden in Fullscreen) -->
+    <div class="settings-card">
+      <div class="settings-header">
+        <h2>NUHS Schedule &amp; Bell Settings</h2>
+        <button class="secondary" onclick="resetDefaults()">Reset All to NUHS Defaults</button>
+      </div>
+
+      <!-- Audio Chimes & Bell Delay Settings -->
+      <div class="sub-section">
+        <span class="sub-title">Audio Chimes, Bell Delay &amp; Timer Reference</span>
+        <div class="bell-grid">
+          <!-- Period Bell & Global Delay -->
+          <div class="bell-box">
+            <div class="bell-box-header">
+              <label class="bell-inline">
+                <input type="checkbox" id="period-bell-enabled" onchange="updateBellSettings()">
+                Period Start/End Bell
+              </label>
+              <button class="secondary small" onclick="playTone(bellSettings.periodTone)">Test</button>
+            </div>
+            <div class="bell-field">
+              <span>Global Bell Delay (+ / - seconds):</span>
+              <div class="bell-inline">
+                <input type="number" id="bell-delay-sec" step="1" onchange="updateBellSettings()">
+                <span>sec</span>
+              </div>
+            </div>
+            <div class="bell-field">
+              <span>Timer Display Mode:</span>
+              <select id="timer-display-mode" onchange="updateBellSettings()">
+                <option value="delay">Represent Delay Setting</option>
+                <option value="true">Represent True Schedule Time</option>
+              </select>
+            </div>
+            <div class="bell-field">
+              <span>Chime Tone:</span>
+              <select id="period-bell-tone" onchange="updateBellSettings()">
+                <option value="school">Classic School Bell</option>
+                <option value="chime">Soft Two-Tone Chime</option>
+                <option value="double">Double Ring</option>
+                <option value="beep">Crisp Triple Beep</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Early / Reminder Bell -->
+          <div class="bell-box">
+            <div class="bell-box-header">
+              <label class="bell-inline">
+                <input type="checkbox" id="reminder-bell-enabled" onchange="updateBellSettings()">
+                Reminder (Early) Bell
+              </label>
+              <button class="secondary small" onclick="playTone(bellSettings.reminderTone)">Test</button>
+            </div>
+            <div class="bell-field">
+              <span>Ring before period ends:</span>
+              <div class="bell-inline">
+                <input type="number" id="reminder-min" min="0" max="60" step="0.5" onchange="updateBellSettings()">
+                <span>min early</span>
+              </div>
+            </div>
+            <div class="bell-field">
+              <span>Sync Reference:</span>
+              <select id="reminder-sync" onchange="updateBellSettings()">
+                <option value="delayed">Sync to Delayed Bell</option>
+                <option value="actual">Sync to Actual Schedule</option>
+              </select>
+            </div>
+            <div class="bell-field">
+              <span>Chime Tone:</span>
+              <select id="reminder-bell-tone" onchange="updateBellSettings()">
+                <option value="chime">Soft Two-Tone Chime</option>
+                <option value="school">Classic School Bell</option>
+                <option value="double">Double Ring</option>
+                <option value="beep">Crisp Triple Beep</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Late Bell -->
+          <div class="bell-box">
+            <div class="bell-box-header">
+              <label class="bell-inline">
+                <input type="checkbox" id="late-bell-enabled" onchange="updateBellSettings()">
+                Late Bell
+              </label>
+              <button class="secondary small" onclick="playTone(bellSettings.lateTone)">Test</button>
+            </div>
+            <div class="bell-field">
+              <span>Ring after period starts:</span>
+              <div class="bell-inline">
+                <input type="number" id="late-min" min="0" max="60" step="0.5" onchange="updateBellSettings()">
+                <span>min late</span>
+              </div>
+            </div>
+            <div class="bell-field">
+              <span>Sync Reference:</span>
+              <select id="late-sync" onchange="updateBellSettings()">
+                <option value="delayed">Sync to Delayed Bell</option>
+                <option value="actual">Sync to Actual Schedule</option>
+              </select>
+            </div>
+            <div class="bell-field">
+              <span>Chime Tone:</span>
+              <select id="late-bell-tone" onchange="updateBellSettings()">
+                <option value="double">Double Ring</option>
+                <option value="school">Classic School Bell</option>
+                <option value="chime">Soft Two-Tone Chime</option>
+                <option value="beep">Crisp Triple Beep</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="help-text">
+          Current Time is never shifted. When Display Mode is set to <strong>Represent Delay Setting</strong>, period start/end boundaries, elapsed time, and remaining time reflect your Global Bell Delay offset.
+        </div>
+      </div>
+
+      <!-- Recurring Days of the Week -->
+      <div class="sub-section">
+        <span class="sub-title">Recurring Weekly Schedule (Click a day to cycle: Regular &rarr; Special &rarr; Disabled)</span>
+        <div class="weekday-grid" id="weekday-grid"></div>
+      </div>
+
+      <!-- Specific Date Overrides -->
+      <div class="sub-section">
+        <span class="sub-title">Specific Date Overrides (Holidays, Testing Days, Special Events)</span>
+        <div class="date-controls">
+          <input type="date" id="override-date-picker">
+          <select id="override-type-select" style="width: auto;">
+            <option value="special">Special Schedule</option>
+            <option value="disabled">Disabled Day (Holiday)</option>
+          </select>
+          <button onclick="addOverrideDate()">Assign Date</button>
+        </div>
+        <div class="date-tags" id="override-dates-list"></div>
+      </div>
+
+      <!-- Period Times Editor -->
+      <div class="sub-section">
+        <div class="tabs">
+          <button class="tab-btn active-regular" id="tab-regular" onclick="switchTab('regular')">Edit Regular Schedule (Mon/Tue/Thu/Fri)</button>
+          <button class="tab-btn" id="tab-special" onclick="switchTab('special')">Edit Special Schedule (Wed)</button>
+          <button class="secondary" id="copy-btn" style="display:none; margin-left:auto;" onclick="copyRegularToSpecial()">Copy Regular to Special</button>
+        </div>
+        <div id="schedule-inputs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // New Utrecht High School 2026-2027 Bell Schedule
+    const defaultRegular = [
+      { name: "Period 1", start: "07:30", end: "08:19" },
+      { name: "Period 2", start: "08:21", end: "09:10" },
+      { name: "Period 3", start: "09:12", end: "10:04" },
+      { name: "Period 4", start: "10:06", end: "10:55" },
+      { name: "Period 5", start: "10:57", end: "11:46" },
+      { name: "Period 6", start: "11:48", end: "12:37" },
+      { name: "Period 7", start: "12:39", end: "13:28" },
+      { name: "Period 8", start: "13:31", end: "14:20" },
+      { name: "Period 9", start: "14:22", end: "15:11" },
+      { name: "Period 10", start: "15:13", end: "16:02" }
+    ];
+
+    const defaultSpecial = [
+      { name: "Period 1", start: "08:00", end: "08:36" },
+      { name: "Period 2", start: "08:38", end: "09:14" },
+      { name: "Period 3", start: "09:16", end: "09:55" },
+      { name: "Period 4", start: "09:57", end: "10:33" },
+      { name: "Period 5", start: "10:35", end: "11:11" },
+      { name: "Period 6", start: "11:13", end: "11:49" },
+      { name: "Period 7", start: "11:51", end: "12:30" },
+      { name: "Period 8", start: "12:32", end: "13:08" },
+      { name: "Period 9", start: "13:10", end: "13:46" },
+      { name: "Period 10", start: "13:48", end: "14:24" }
+    ];
+
+    const defaultWeekdays = {
+      0: "disabled", // Sun
+      1: "regular",  // Mon
+      2: "regular",  // Tue
+      3: "special",  // Wed (NUHS Special Wednesday Schedule)
+      4: "regular",  // Thu
+      5: "regular",  // Fri
+      6: "disabled"  // Sat
+    };
+
+    const defaultBellSettings = {
+      periodEnabled: true,
+      delaySec: 0,
+      displayMode: "delay", // "delay" (default) or "true"
+      periodTone: "school",
+      reminderEnabled: false,
+      reminderMin: 2,
+      reminderSync: "delayed",
+      reminderTone: "chime",
+      lateEnabled: false,
+      lateMin: 1,
+      lateSync: "delayed",
+      lateTone: "double"
+    };
+
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const storageKey = "nuhsPeriodTimerData_v3_3";
+
+    let appData = JSON.parse(localStorage.getItem(storageKey)) || {
+      regular: JSON.parse(JSON.stringify(defaultRegular)),
+      special: JSON.parse(JSON.stringify(defaultSpecial)),
+      weekdays: { ...defaultWeekdays },
+      overrides: {},
+      bells: { ...defaultBellSettings }
+    };
+
+    if (!appData.bells) {
+      appData.bells = { ...defaultBellSettings };
+    }
+    if (!appData.bells.displayMode) {
+      appData.bells.displayMode = "delay";
+    }
+    let bellSettings = appData.bells;
+
+    let currentTab = "regular";
+    let soundEnabled = false;
+    let audioCtx = null;
+    let lastTriggeredKey = "";
+
+    function saveData() {
+      appData.bells = bellSettings;
+      localStorage.setItem(storageKey, JSON.stringify(appData));
+    }
+
+    function getDateStr(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDayMode(dateObj) {
+      const dateStr = getDateStr(dateObj);
+      if (appData.overrides[dateStr]) {
+        return appData.overrides[dateStr];
+      }
+      return appData.weekdays[dateObj.getDay()] || "regular";
+    }
+
+    function getScheduleForMode(mode) {
+      return mode === "special" ? appData.special : appData.regular;
+    }
+
+    function getActiveDelayOffset() {
+      if (bellSettings.displayMode === "delay") {
+        return Number(bellSettings.delaySec) || 0;
+      }
+      return 0;
+    }
+
+    /* --- Web Audio Chime Synthesizer --- */
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById("sound-toggle-btn");
+      if (soundEnabled) {
+        btn.textContent = "Sound: ON";
+        btn.className = "sound-on";
+        playTone("chime");
+      } else {
+        btn.textContent = "Sound: OFF";
+        btn.className = "sound-off";
+      }
+    }
+
+    function playTone(type) {
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      if (type === "school") {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc1.type = "triangle";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(660, now);
+        osc2.frequency.setValueAtTime(990, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.85);
+        osc2.stop(now + 1.85);
+      } else if (type === "chime") {
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.25);
+          gain.gain.setValueAtTime(0.001, now + i * 0.25);
+          gain.gain.exponentialRampToValueAtTime(0.3, now + i * 0.25 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.9);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.25);
+          osc.stop(now + i * 0.25 + 0.95);
+        });
+      } else if (type === "double") {
+        [784, 784].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.35);
+          gain.gain.setValueAtTime(0.001, now + i * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.3, now + i * 0.35 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.35 + 0.28);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.35);
+          osc.stop(now + i * 0.35 + 0.3);
+        });
+      } else if (type === "beep") {
+        [880, 880, 1046.5].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.18);
+          gain.gain.setValueAtTime(0.001, now + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.18 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.18 + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.18);
+          osc.stop(now + i * 0.18 + 0.15);
+        });
+      }
+    }
+
+    function checkBells(nowDate, nowSec, todayMode) {
+      if (!soundEnabled || todayMode === "disabled") return;
+
+      const sched = getScheduleForMode(todayMode);
+      const delay = Number(bellSettings.delaySec) || 0;
+      const dateStr = getDateStr(nowDate);
+
+      sched.forEach((p, idx) => {
+        const startSec = timeToSeconds(p.start);
+        const endSec = timeToSeconds(p.end);
+
+        // 1. Period Start & End Bells (shifted by global delay)
+        if (bellSettings.periodEnabled) {
+          const bellStart = Math.round(startSec + delay);
+          const bellEnd = Math.round(endSec + delay);
+
+          if (nowSec === bellStart) {
+            triggerUniqueBell(`${dateStr}-p${idx}-start`, bellSettings.periodTone);
+          }
+          if (nowSec === bellEnd) {
+            triggerUniqueBell(`${dateStr}-p${idx}-end`, bellSettings.periodTone);
+          }
+        }
+
+        // 2. Reminder (Early) Bell before period ends
+        if (bellSettings.reminderEnabled) {
+          const refEnd = bellSettings.reminderSync === "delayed" ? (endSec + delay) : endSec;
+          const reminderSec = Math.round(refEnd - (Number(bellSettings.reminderMin) || 0) * 60);
+          if (nowSec === reminderSec) {
+            triggerUniqueBell(`${dateStr}-p${idx}-rem`, bellSettings.reminderTone);
+          }
+        }
+
+        // 3. Late Bell after period starts
+        if (bellSettings.lateEnabled) {
+          const refStart = bellSettings.lateSync === "delayed" ? (startSec + delay) : startSec;
+          const lateSec = Math.round(refStart + (Number(bellSettings.lateMin) || 0) * 60);
+          if (nowSec === lateSec) {
+            triggerUniqueBell(`${dateStr}-p${idx}-late`, bellSettings.lateTone);
+          }
+        }
+      });
+    }
+
+    function triggerUniqueBell(key, tone) {
+      if (lastTriggeredKey === key) return;
+      lastTriggeredKey = key;
+      playTone(tone);
+    }
+
+    /* --- Bell Settings UI Sync --- */
+    function renderBellSettings() {
+      document.getElementById("period-bell-enabled").checked = bellSettings.periodEnabled;
+      document.getElementById("bell-delay-sec").value = bellSettings.delaySec;
+      document.getElementById("timer-display-mode").value = bellSettings.displayMode;
+      document.getElementById("period-bell-tone").value = bellSettings.periodTone;
+
+      document.getElementById("reminder-bell-enabled").checked = bellSettings.reminderEnabled;
+      document.getElementById("reminder-min").value = bellSettings.reminderMin;
+      document.getElementById("reminder-sync").value = bellSettings.reminderSync;
+      document.getElementById("reminder-bell-tone").value = bellSettings.reminderTone;
+
+      document.getElementById("late-bell-enabled").checked = bellSettings.lateEnabled;
+      document.getElementById("late-min").value = bellSettings.lateMin;
+      document.getElementById("late-sync").value = bellSettings.lateSync;
+      document.getElementById("late-bell-tone").value = bellSettings.lateTone;
+
+      updateTopBadges();
+    }
+
+    function updateTopBadges() {
+      const delayVal = Number(bellSettings.delaySec) || 0;
+      const delayBadge = document.getElementById("delay-status-badge");
+      const sign = delayVal > 0 ? "+" : "";
+      delayBadge.textContent = `Bell Delay: ${sign}${delayVal}s`;
+      delayBadge.className = delayVal !== 0 ? "delay-badge active-delay" : "delay-badge";
+
+      const modeBtn = document.getElementById("display-mode-btn");
+      modeBtn.textContent = bellSettings.displayMode === "delay"
+        ? "Timers: Delayed Bell"
+        : "Timers: True Time";
+    }
+
+    function toggleDisplayMode() {
+      bellSettings.displayMode = bellSettings.displayMode === "delay" ? "true" : "delay";
+      saveData();
+      renderBellSettings();
+      updateTimer();
+    }
+
+    function updateBellSettings() {
+      bellSettings.periodEnabled = document.getElementById("period-bell-enabled").checked;
+      bellSettings.delaySec = parseInt(document.getElementById("bell-delay-sec").value, 10) || 0;
+      bellSettings.displayMode = document.getElementById("timer-display-mode").value;
+      bellSettings.periodTone = document.getElementById("period-bell-tone").value;
+
+      bellSettings.reminderEnabled = document.getElementById("reminder-bell-enabled").checked;
+      bellSettings.reminderMin = parseFloat(document.getElementById("reminder-min").value) || 0;
+      bellSettings.reminderSync = document.getElementById("reminder-sync").value;
+      bellSettings.reminderTone = document.getElementById("reminder-bell-tone").value;
+
+      bellSettings.lateEnabled = document.getElementById("late-bell-enabled").checked;
+      bellSettings.lateMin = parseFloat(document.getElementById("late-min").value) || 0;
+      bellSettings.lateSync = document.getElementById("late-sync").value;
+      bellSettings.lateTone = document.getElementById("late-bell-tone").value;
+
+      saveData();
+      updateTopBadges();
+      updateTimer();
+    }
+
+    /* --- Fullscreen Mode --- */
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          document.body.classList.toggle("fullscreen-mode");
+          syncFullscreenButton();
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    function syncFullscreenButton() {
+      const isFull = !!document.fullscreenElement || document.body.classList.contains("fullscreen-mode");
+      document.body.classList.toggle("fullscreen-mode", isFull);
+      document.getElementById("fullscreen-btn").textContent = isFull ? "Exit Fullscreen" : "Fullscreen";
+    }
+
+    document.addEventListener("fullscreenchange", syncFullscreenButton);
+
+    /* --- Recurring Weekly Mode Cycler --- */
+    function renderWeekdays() {
+      const grid = document.getElementById("weekday-grid");
+      grid.innerHTML = "";
+      dayNames.forEach((name, idx) => {
+        const mode = appData.weekdays[idx] || "regular";
+        const btn = document.createElement("button");
+        btn.className = `day-btn mode-${mode}`;
+        btn.onclick = () => cycleWeekday(idx);
+        btn.innerHTML = `
+          <span class="day-name">${name}</span>
+          <span class="day-mode">${mode}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function cycleWeekday(dayIndex) {
+      const order = ["regular", "special", "disabled"];
+      const current = appData.weekdays[dayIndex] || "regular";
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      appData.weekdays[dayIndex] = next;
+      saveData();
+      renderWeekdays();
+      updateTimer();
+    }
+
+    /* --- Specific Date Overrides --- */
+    function renderOverrideDates() {
+      const list = document.getElementById("override-dates-list");
+      list.innerHTML = "";
+      const dates = Object.keys(appData.overrides).sort();
+
+      if (dates.length === 0) {
+        list.innerHTML = '<span style="color: var(--muted); font-size: 0.85rem;">No specific date overrides set.</span>';
+        return;
+      }
+
+      dates.forEach(dateStr => {
+        const mode = appData.overrides[dateStr];
+        const tag = document.createElement("div");
+        tag.className = `date-tag ${mode}`;
+        const label = mode === "special" ? "Special" : "Disabled";
+        tag.innerHTML = `${dateStr} (${label}) <span onclick="removeOverrideDate('${dateStr}')">&times;</span>`;
+        list.appendChild(tag);
+      });
+    }
+
+    function addOverrideDate() {
+      const picker = document.getElementById("override-date-picker");
+      const typeSelect = document.getElementById("override-type-select");
+      const val = picker.value;
+      if (!val) return;
+      appData.overrides[val] = typeSelect.value;
+      saveData();
+      renderOverrideDates();
+      updateTimer();
+      picker.value = "";
+    }
+
+    function removeOverrideDate(dateStr) {
+      delete appData.overrides[dateStr];
+      saveData();
+      renderOverrideDates();
+      updateTimer();
+    }
+
+    /* --- Schedule Editor Tabs & Inputs --- */
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById("tab-regular").className = tab === "regular" ? "tab-btn active-regular" : "tab-btn";
+      document.getElementById("tab-special").className = tab === "special" ? "tab-btn active-special" : "tab-btn";
+      document.getElementById("copy-btn").style.display = tab === "special" ? "inline-block" : "none";
+      renderInputs();
+    }
+
+    function renderInputs() {
+      const container = document.getElementById("schedule-inputs");
+      container.innerHTML = "";
+      const list = appData[currentTab];
+
+      list.forEach((p, index) => {
+        const row = document.createElement("div");
+        row.className = "period-row";
+        row.innerHTML = `
+          <input type="text" value="${p.name}" onchange="updateSchedule(${index}, 'name', this.value)" placeholder="Period Name">
+          <input type="time" value="${p.start}" onchange="updateSchedule(${index}, 'start', this.value)">
+          <input type="time" value="${p.end}" onchange="updateSchedule(${index}, 'end', this.value)">
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function updateSchedule(index, field, value) {
+      appData[currentTab][index][field] = value;
+      saveData();
+      updateTimer();
+    }
+
+    function copyRegularToSpecial() {
+      if (confirm("Overwrite Special Schedule with all times from Regular Schedule?")) {
+        appData.special = JSON.parse(JSON.stringify(appData.regular));
+        saveData();
+        renderInputs();
+        updateTimer();
+      }
+    }
+
+    function resetDefaults() {
+      if (confirm("Reset all schedules, days, and bell settings to New Utrecht High School defaults?")) {
+        appData = {
+          regular: JSON.parse(JSON.stringify(defaultRegular)),
+          special: JSON.parse(JSON.stringify(defaultSpecial)),
+          weekdays: { ...defaultWeekdays },
+          overrides: {},
+          bells: { ...defaultBellSettings }
+        };
+        bellSettings = appData.bells;
+        saveData();
+        renderBellSettings();
+        renderWeekdays();
+        renderOverrideDates();
+        renderInputs();
+        updateTimer();
+      }
+    }
+
+    /* --- Time Formatting & Multi-Day Rollover Logic --- */
+    function timeToSeconds(timeStr) {
+      if (!timeStr) return 0;
+      const [h, m] = timeStr.split(":").map(Number);
+      return h * 3600 + m * 60;
+    }
+
+    function formatClockFromSeconds(totalSec, includeSeconds) {
+      const daySec = 86400;
+      const wrapped = ((Math.round(totalSec) % daySec) + daySec) % daySec;
+      const h24 = Math.floor(wrapped / 3600);
+      const m = Math.floor((wrapped % 3600) / 60);
+      const s = wrapped % 60;
+      const ampm = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      const pad = (n) => String(n).padStart(2, "0");
+      return includeSeconds
+        ? `${h12}:${pad(m)}:${pad(s)} ${ampm}`
+        : `${h12}:${pad(m)} ${ampm}`;
+    }
+
+    function formatDuration(totalSeconds) {
+      totalSeconds = Math.max(0, Math.floor(totalSeconds));
+      const d = Math.floor(totalSeconds / 86400);
+      const h = Math.floor((totalSeconds % 86400) / 3600);
+      const m = Math.floor((totalSeconds % 3600) / 60);
+      const s = totalSeconds % 60;
+      const pad = (n) => String(n).padStart(2, "0");
+
+      if (d > 0) {
+        return `${d}d ${h}:${pad(m)}:${pad(s)}`;
+      }
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function findPreviousActiveDay(baseDate, maxDaysBack = 14) {
+      for (let offset = 1; offset <= maxDaysBack; offset++) {
+        const d = new Date(baseDate);
+        d.setDate(d.getDate() - offset);
+        const mode = getDayMode(d);
+        if (mode !== "disabled") {
+          return { offset, mode, date: d };
+        }
+      }
+      return { offset: 1, mode: "regular", date: baseDate };
+    }
+
+    function findNextActiveDay(baseDate, maxDaysAhead = 14) {
+      for (let offset = 1; offset <= maxDaysAhead; offset++) {
+        const d = new Date(baseDate);
+        d.setDate(d.getDate() + offset);
+        const mode = getDayMode(d);
+        if (mode !== "disabled") {
+          return { offset, mode, date: d };
+        }
+      }
+      return { offset: 1, mode: "regular", date: baseDate };
+    }
+
+    function updateTimer() {
+      const now = new Date();
+      // Current time is NEVER shifted in any way
+      document.getElementById("middle-value").textContent = now.toLocaleTimeString();
+      document.getElementById("current-date").textContent = now.toLocaleDateString(undefined, {
+        weekday: "long", year: "numeric", month: "long", day: "numeric"
+      });
+
+      const todayMode = getDayMode(now);
+      const badge = document.getElementById("active-schedule-badge");
+
+      if (todayMode === "disabled") {
+        badge.textContent = "Disabled Day (No School)";
+        badge.className = "schedule-badge disabled";
+      } else if (todayMode === "special") {
+        badge.textContent = "Special Schedule Active";
+        badge.className = "schedule-badge special";
+      } else {
+        badge.textContent = "Regular Schedule Active";
+        badge.className = "schedule-badge";
+      }
+
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      checkBells(now, nowSec, todayMode);
+
+      // Offset applied ONLY when Timer Display Mode is set to "Represent Delay Setting"
+      const offset = getActiveDelayOffset();
+      const showSecondsInBoundary = offset !== 0;
+
+      const statusTitle = document.getElementById("status-title");
+      const leftLabel = document.getElementById("left-label");
+      const leftValue = document.getElementById("left-value");
+      const rightLabel = document.getElementById("right-label");
+      const rightValue = document.getElementById("right-value");
+      const beganLabel = document.getElementById("began-label");
+      const beganValue = document.getElementById("began-value");
+      const endLabel = document.getElementById("end-label");
+      const endValue = document.getElementById("end-value");
+      const progressContainer = document.getElementById("progress-container");
+      const progressBar = document.getElementById("progress-bar");
+
+      const daySeconds = 86400;
+
+      if (todayMode !== "disabled") {
+        const activeSchedule = getScheduleForMode(todayMode);
+
+        // 1. Inside an active period
+        for (let i = 0; i < activeSchedule.length; i++) {
+          const pName = activeSchedule[i].name;
+          const startSec = timeToSeconds(activeSchedule[i].start) + offset;
+          const endSec = timeToSeconds(activeSchedule[i].end) + offset;
+
+          if (nowSec >= startSec && nowSec < endSec) {
+            const elapsed = nowSec - startSec;
+            const left = endSec - nowSec;
+            const total = endSec - startSec;
+
+            statusTitle.textContent = pName;
+            statusTitle.className = todayMode === "special"
+              ? "status-title special-period"
+              : "status-title active-period";
+
+            leftLabel.textContent = `Time Elapsed Since ${pName} Began`;
+            leftValue.textContent = formatDuration(elapsed);
+            rightLabel.textContent = `Time Until ${pName} Ends`;
+            rightValue.textContent = formatDuration(left);
+
+            beganLabel.textContent = `Time ${pName} Began`;
+            beganValue.textContent = formatClockFromSeconds(startSec, showSecondsInBoundary);
+            endLabel.textContent = `Time ${pName} Will End`;
+            endValue.textContent = formatClockFromSeconds(endSec, showSecondsInBoundary);
+
+            progressContainer.style.visibility = "visible";
+            progressBar.style.background = todayMode === "special" ? "var(--special)" : "var(--active)";
+            progressBar.style.width = `${(elapsed / total) * 100}%`;
+            return;
+          }
+        }
+
+        // 2. Passing period between classes
+        for (let i = 0; i < activeSchedule.length - 1; i++) {
+          const currName = activeSchedule[i].name;
+          const nextName = activeSchedule[i + 1].name;
+          const endCurrent = timeToSeconds(activeSchedule[i].end) + offset;
+          const startNext = timeToSeconds(activeSchedule[i + 1].start) + offset;
+
+          if (nowSec >= endCurrent && nowSec < startNext) {
+            const elapsed = nowSec - endCurrent;
+            const left = startNext - nowSec;
+            const total = startNext - endCurrent;
+            const passName = `Passing (${currName} → ${nextName})`;
+
+            statusTitle.textContent = passName;
+            statusTitle.className = "status-title";
+
+            leftLabel.textContent = `Time Elapsed Since ${currName} Ended`;
+            leftValue.textContent = formatDuration(elapsed);
+            rightLabel.textContent = `Time Until ${nextName} Begins`;
+            rightValue.textContent = formatDuration(left);
+
+            beganLabel.textContent = `Time Passing Began (${currName} Ended)`;
+            beganValue.textContent = formatClockFromSeconds(endCurrent, showSecondsInBoundary);
+            endLabel.textContent = `Time Passing Will End (${nextName} Begins)`;
+            endValue.textContent = formatClockFromSeconds(startNext, showSecondsInBoundary);
+
+            progressContainer.style.visibility = "visible";
+            progressBar.style.background = "var(--accent)";
+            progressBar.style.width = `${(elapsed / total) * 100}%`;
+            return;
+          }
+        }
+
+        // 3. Active school day, outside Period 1..10 -> "Inactivity" (Period 11)
+        const firstStart = timeToSeconds(activeSchedule[0].start) + offset;
+        const tenthEnd = timeToSeconds(activeSchedule[activeSchedule.length - 1].end) + offset;
+
+        if (nowSec < firstStart) {
+          // Morning before Period 1: Inactivity began at previous active day's Period 10 end
+          const prevDay = findPreviousActiveDay(now);
+          const prevSched = getScheduleForMode(prevDay.mode);
+          const prevTenthEnd = timeToSeconds(prevSched[prevSched.length - 1].end) + offset;
+
+          const sinceInactivityBegan = ((prevDay.offset - 1) * daySeconds) + (daySeconds - prevTenthEnd) + nowSec;
+          const untilInactivityEnds = firstStart - nowSec;
+          const totalInactivity = sinceInactivityBegan + untilInactivityEnds;
+
+          const prevDayLabel = prevDay.offset === 1 ? "Yesterday" : prevDay.date.toLocaleDateString(undefined, { weekday: "short" });
+
+          statusTitle.textContent = "Inactivity";
+          statusTitle.className = "status-title inactivity-period";
+
+          leftLabel.textContent = "Time Elapsed Since Inactivity Began";
+          leftValue.textContent = formatDuration(sinceInactivityBegan);
+          rightLabel.textContent = "Time Until Inactivity Ends";
+          rightValue.textContent = formatDuration(untilInactivityEnds);
+
+          beganLabel.textContent = `Time Inactivity Began (${prevDayLabel})`;
+          beganValue.textContent = formatClockFromSeconds(prevTenthEnd, showSecondsInBoundary);
+          endLabel.textContent = "Time Inactivity Will End (Today)";
+          endValue.textContent = formatClockFromSeconds(firstStart, showSecondsInBoundary);
+
+          progressContainer.style.visibility = "visible";
+          progressBar.style.background = "var(--muted)";
+          progressBar.style.width = `${Math.min(100, (sinceInactivityBegan / totalInactivity) * 100)}%`;
+          return;
+        }
+
+        if (nowSec >= tenthEnd) {
+          // Afternoon/Evening after Period 10: Inactivity ends at next active day's Period 1 start
+          const nextDay = findNextActiveDay(now);
+          const nextSched = getScheduleForMode(nextDay.mode);
+          const nextFirstStart = timeToSeconds(nextSched[0].start) + offset;
+
+          const sinceInactivityBegan = nowSec - tenthEnd;
+          const untilInactivityEnds = (daySeconds - nowSec) + ((nextDay.offset - 1) * daySeconds) + nextFirstStart;
+          const totalInactivity = sinceInactivityBegan + untilInactivityEnds;
+
+          const nextDayLabel = nextDay.offset === 1 ? "Tomorrow" : nextDay.date.toLocaleDateString(undefined, { weekday: "short" });
+
+          statusTitle.textContent = "Inactivity";
+          statusTitle.className = "status-title inactivity-period";
+
+          leftLabel.textContent = "Time Elapsed Since Inactivity Began";
+          leftValue.textContent = formatDuration(sinceInactivityBegan);
+          rightLabel.textContent = "Time Until Inactivity Ends";
+          rightValue.textContent = formatDuration(untilInactivityEnds);
+
+          beganLabel.textContent = "Time Inactivity Began (Today)";
+          beganValue.textContent = formatClockFromSeconds(tenthEnd, showSecondsInBoundary);
+          endLabel.textContent = `Time Inactivity Will End (${nextDayLabel})`;
+          endValue.textContent = formatClockFromSeconds(nextFirstStart, showSecondsInBoundary);
+
+          progressContainer.style.visibility = "visible";
+          progressBar.style.background = "var(--muted)";
+          progressBar.style.width = `${Math.min(100, (sinceInactivityBegan / totalInactivity) * 100)}%`;
+          return;
+        }
+      }
+
+      // 4. Disabled Day (Weekend or Holiday) -> "Inactivity" spanning previous active day to next active day
+      const prevDay = findPreviousActiveDay(now);
+      const nextDay = findNextActiveDay(now);
+
+      const prevSched = getScheduleForMode(prevDay.mode);
+      const nextSched = getScheduleForMode(nextDay.mode);
+
+      const prevTenthEnd = timeToSeconds(prevSched[prevSched.length - 1].end) + offset;
+      const nextFirstStart = timeToSeconds(nextSched[0].start) + offset;
+
+      const sinceInactivityBegan = ((prevDay.offset - 1) * daySeconds) + (daySeconds - prevTenthEnd) + nowSec;
+      const untilInactivityEnds = (daySeconds - nowSec) + ((nextDay.offset - 1) * daySeconds) + nextFirstStart;
+      const totalInactivity = sinceInactivityBegan + untilInactivityEnds;
+
+      const prevDayLabel = prevDay.date.toLocaleDateString(undefined, { weekday: "short" });
+      const nextDayLabel = nextDay.date.toLocaleDateString(undefined, { weekday: "short" });
+
+      statusTitle.textContent = "Inactivity";
+      statusTitle.className = "status-title inactivity-period";
+
+      leftLabel.textContent = "Time Elapsed Since Inactivity Began";
+      leftValue.textContent = formatDuration(sinceInactivityBegan);
+      rightLabel.textContent = "Time Until Inactivity Ends";
+      rightValue.textContent = formatDuration(untilInactivityEnds);
+
+      beganLabel.textContent = `Time Inactivity Began (${prevDayLabel})`;
+      beganValue.textContent = formatClockFromSeconds(prevTenthEnd, showSecondsInBoundary);
+      endLabel.textContent = `Time Inactivity Will End (${nextDayLabel})`;
+      endValue.textContent = formatClockFromSeconds(nextFirstStart, showSecondsInBoundary);
+
+      progressContainer.style.visibility = "visible";
+      progressBar.style.background = "var(--muted)";
+      progressBar.style.width = `${Math.min(100, (sinceInactivityBegan / totalInactivity) * 100)}%`;
+    }
+
+    // Initialize UI
+    renderBellSettings();
+    renderWeekdays();
+    renderOverrideDates();
+    renderInputs();
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  </script>
+</body>
+</html>
